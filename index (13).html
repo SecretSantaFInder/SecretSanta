@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Secret Santa Spin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: festive office party game, playful but tidy
+   IDEA: a fairground prize wheel on a snowy pine night
+   PICTURE: the glowing wheel with marquee bulbs and a star pointer; a gift tag for the result
+   COLOUR/TYPE: pine night, wrapping-paper red, ribbon gold, snow; Mountains of Christmas + Nunito
+   LAYOUT: login card centred under swinging ornaments; then wheel left, words right (stacked on phones) */
+:root{--pine:#0b2f24;--pine2:#08241b;--red:#c8102e;--red2:#8f0b20;--gold:#f4c542;--gold2:#c9961a;--snow:#f7f2e8;--mute:#b6cdc2;--line:rgba(255,255,255,.14);--card:rgba(8,36,27,.8);color-scheme:dark}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{min-height:100%}
+body{margin:0;color:var(--snow);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:hidden;background:radial-gradient(1200px 700px at 50% -10%,#1c5a45 0,transparent 60%),radial-gradient(900px 600px at 100% 110%,#3a0c16 0,transparent 55%),var(--pine2);min-height:100vh}
+h1,h2{font-family:"Mountains of Christmas",Georgia,serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+button,input{font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#snow,#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#snow{z-index:0}#confetti{z-index:50}
+.page{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 26px;border:0;border-radius:999px;background:linear-gradient(180deg,#ffd862,var(--gold) 55%,var(--gold2));color:#3a2400;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 0 #8a6510,0 12px 24px rgba(0,0,0,.35);transition:transform .12s,box-shadow .12s,filter .2s}
+.btn:hover{filter:brightness(1.06)}.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #8a6510,0 6px 12px rgba(0,0,0,.35)}
+.btn:disabled{filter:grayscale(.6) brightness(.8);cursor:not-allowed;transform:none}
+.btn.red{background:linear-gradient(180deg,#e8304b,var(--red) 55%,var(--red2));color:#fff;box-shadow:0 6px 0 #5c0715,0 12px 24px rgba(0,0,0,.35)}
+.btn.ghost{background:transparent;color:var(--snow);border:1.5px solid var(--line);box-shadow:none;min-height:44px;padding:8px 18px;font-size:15px}
+.card{background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(244,197,66,.35);border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+.err{min-height:24px;margin:10px 0 0;color:#ff9aa8;font-weight:700}
+.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.sound{position:fixed;right:14px;bottom:14px;z-index:20;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:rgba(8,36,27,.85);color:var(--snow);cursor:pointer;font-size:20px;display:grid;place-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="page">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);flex-wrap:wrap}
+.brand{font:700 30px/1 "Mountains of Christmas",Georgia,serif}.brand span{color:var(--gold)}
+.who{display:flex;align-items:center;gap:10px}.who b{font-weight:800}
+.avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--red);font-weight:800;color:#fff;box-shadow:0 0 0 3px rgba(244,197,66,.5)}
+</style>
+<header class="top" id="top" hidden>
+  <div class="brand">Secret <span>Santa</span></div>
+  <div class="who"><span class="avatar" id="av">?</span><b id="me"></b><button class="btn ghost" id="adm" type="button" hidden>Admin</button><button class="btn ghost" id="out" type="button">Log out</button></div>
+</header>
+
+<!-- ============ LOGIN ============ -->
+<style>
+.loginView{flex:1;display:grid;place-items:center;padding:150px 16px 48px;position:relative}
+.garland{position:absolute;left:0;right:0;top:0;height:170px;pointer-events:none;overflow:hidden}
+.garland svg.wire{position:absolute;left:0;top:0;width:100%;height:60px}
+.orn{position:absolute;top:0;transform-origin:50% 0;animation:swing 3.4s ease-in-out infinite}
+.orn:nth-child(odd){animation-duration:4.1s}
+@keyframes swing{0%,100%{transform:rotate(6deg)}50%{transform:rotate(-6deg)}}
+.login{width:min(440px,100%);padding:38px clamp(20px,5vw,38px) 30px;text-align:center;position:relative}
+.login .bow{position:absolute;left:50%;top:-46px;width:120px;margin-left:-60px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
+.login h1{font-size:clamp(42px,9vw,56px)}.login h1 span{color:var(--gold)}
+.lead{margin:8px 0 22px;color:var(--mute)}
+.login form{text-align:left}
+.login label{display:block;font-weight:800;margin:0 0 8px}
+.field{display:block;width:100%;min-height:54px;font-size:17px;padding:12px 16px;border-radius:14px;border:2px solid transparent;background:#fffdf7;color:#1d1d1d}
+.field:focus{border-color:var(--gold);outline:none}
+.login .btn{width:100%;margin-top:14px}
+.foot{margin-top:16px;font-size:14px;color:var(--mute)}
+.step{display:none;text-align:left}.step.on{display:block;animation:rise .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+.hello{text-align:center;margin-bottom:12px}.hello h2{font-size:34px;color:var(--gold)}.hello p{margin:4px 0 0;color:var(--mute)}
+.pinlabel{text-align:center;font-weight:800;margin:14px 0 2px}
+.pin{display:flex;gap:12px;justify-content:center;margin:8px 0 4px}
+.pin input{width:58px;height:66px;text-align:center;font-size:30px;font-weight:800;border-radius:16px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:var(--snow);caret-color:var(--gold);transition:border-color .2s,transform .15s,background .2s;-webkit-text-security:disc}
+.pin input:focus{border-color:var(--gold);outline:none;background:rgba(244,197,66,.12);transform:translateY(-2px)}
+.pin input.filled{border-color:rgba(244,197,66,.6)}
+@media(max-width:380px){.pin input{width:50px;height:58px}}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap;gap:6px}
+.link{background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;font-weight:700;min-height:44px;padding:0 6px}
+.loading{text-align:center;color:var(--mute);padding:20px 0}
+</style>
+<main class="loginView" id="loginView">
+  <div class="garland" aria-hidden="true">
+    <svg class="wire" viewBox="0 0 1000 60" preserveAspectRatio="none"><path d="M0 8 Q250 52 500 18 T1000 10" stroke="#3f7a5e" stroke-width="3" fill="none"/></svg>
+    <div id="orns"></div>
+  </div>
+  <div class="card login">
+    <svg class="bow" viewBox="0 0 120 70" aria-hidden="true"><path d="M60 40C42 6 6 0 4 26s38 20 56 14z" fill="#c8102e"/><path d="M60 40C78 6 114 0 116 26S78 46 60 40z" fill="#c8102e"/><path d="M54 42l-18 26 13-3 11-20zM66 42l18 26-13-3-11-20z" fill="#a50d25"/><path d="M60 40C44 16 20 12 14 26" stroke="#fff" stroke-opacity=".25" stroke-width="4" fill="none"/><ellipse cx="60" cy="40" rx="11" ry="10" fill="#e02443" stroke="#8f0b20" stroke-width="2"/></svg>
+    <h1>Secret <span>Santa</span></h1>
+    <p class="lead">Log in with your email and PIN, spin the wheel once, and find out who you’re buying a gift for.</p>
+    <p class="loading" id="boot">Loading…</p>
+    <div class="step" id="sEmail">
+      <label for="email">Your email</label>
+      <input class="field" id="email" type="email" autocomplete="email" placeholder="name@company.com">
+      <p class="err" id="eEmail" role="alert"></p>
+      <button class="btn" id="go" type="button">Continue</button>
+    </div>
+    <div class="step" id="sNew">
+      <div class="hello"><h2 id="hiNew">Hi!</h2><p>First time here. Create a 4-digit PIN. You’ll need it every time you log in.</p></div>
+      <p class="pinlabel">Create PIN</p><div class="pin" id="pNew1"></div>
+      <p class="pinlabel">Type it again</p><div class="pin" id="pNew2"></div>
+      <p class="err" id="eNew" role="alert"></p>
+      <button class="btn" id="bNew" type="button">Set PIN and enter</button>
+      <div class="row"><button class="link" type="button" data-back>Use a different email</button></div>
+    </div>
+    <div class="step" id="sPin">
+      <div class="hello"><h2 id="hiPin">Welcome back!</h2><p>Enter your 4-digit PIN.</p></div>
+      <div class="pin" id="pLogin"></div>
+      <p class="err" id="ePin" role="alert"></p>
+      <button class="btn" id="bPin" type="button">Log in</button>
+      <div class="row"><button class="link" type="button" data-back>Use a different email</button><span style="font-size:14px;color:var(--mute)">Forgot it? Ask the organizer to reset it.</span></div>
+    </div>
+    <p class="foot">Only emails on the organizer’s list can enter.</p>
+  </div>
+</main>
+
+<!-- ============ SPIN ============ -->
+<style>
+.main{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(20px,4vw,56px);align-items:center;max-width:1200px;width:100%;margin:0 auto;padding:8px max(4vw,16px) 48px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr);text-align:center}}
+.stage{position:relative;display:grid;place-items:center;transition:transform .8s cubic-bezier(.5,-.3,.3,1),opacity .6s}
+.stage.gone{transform:scale(.6) rotate(-12deg);opacity:0}
+.stage canvas{display:block;filter:drop-shadow(0 26px 40px rgba(0,0,0,.55));cursor:pointer;touch-action:manipulation}
+.stand{width:46%;height:26px;margin-top:-10px;border-radius:0 0 50% 50%/0 0 100% 100%;background:linear-gradient(180deg,#c9961a,#7a5a0c);box-shadow:0 18px 30px rgba(0,0,0,.5)}
+.panel h1{font-size:clamp(40px,5.5vw,58px)}.panel h1 span{color:var(--gold)}
+.panel p{margin:14px 0 0;color:var(--mute);max-width:42ch}
+@media(max-width:900px){.panel p{margin-inline:auto}}
+.chip{display:inline-flex;gap:8px;align-items:center;margin-top:18px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.08);font-weight:800}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.spinBtn{margin-top:22px;min-width:220px;font-size:22px;min-height:60px;letter-spacing:.06em}
+.note{font-size:14px}
+</style>
+<main class="main" id="spinView" hidden>
+  <div class="stage" id="stage">
+    <canvas id="wheel" role="img" aria-label="Secret Santa wheel"></canvas>
+    <div class="stand" aria-hidden="true"></div>
+  </div>
+  <div class="panel">
+    <h1>One spin. <span>One name.</span></h1>
+    <p>Spin the wheel once. When it stops, Santa pulls your person out of his sack. You’re never in there yourself, and every name goes to exactly one person.</p>
+    <button class="btn red spinBtn" id="spin" type="button">SPIN</button>
+    <p class="err" id="eSpin" role="alert"></p>
+    <p class="note">You only get one spin, so make it count!</p>
+  </div>
+</main>
+
+<!-- ============ RESULT ============ -->
+<style>
+.result{display:grid;place-items:center;padding:110px 16px 60px;flex:1}
+.tag{position:relative;width:min(520px,100%);padding:64px clamp(22px,5vw,46px) 40px;text-align:center;color:#3b1d10;background:linear-gradient(160deg,#fffdf6,#f6ecd6);border-radius:28px 28px 34px 34px;box-shadow:0 40px 90px rgba(0,0,0,.55),inset 0 0 0 10px #fffdf6,inset 0 0 0 12px var(--gold);animation:tagIn 1s cubic-bezier(.2,1.4,.35,1) both;transform-origin:50% -60px}
+@keyframes tagIn{0%{transform:translateY(-120px) rotate(-18deg);opacity:0}60%{opacity:1}100%{transform:none}}
+.tag .hole{position:absolute;left:50%;top:20px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:var(--pine2);box-shadow:inset 0 2px 4px rgba(0,0,0,.6),0 0 0 5px var(--gold)}
+.tag .string{position:absolute;left:50%;top:-90px;width:3px;height:112px;margin-left:-1.5px;background:linear-gradient(var(--red),#e8304b)}
+.tag small{display:block;font-weight:800;font-size:15px;letter-spacing:.04em;color:#7a5a40}
+.tag .name{display:block;margin:10px 0 6px;font:700 clamp(46px,11vw,72px)/1 "Mountains of Christmas",Georgia,serif;color:var(--red);overflow-wrap:anywhere}
+.tag .hint{margin:14px 0 0;font-size:15px;color:#6b4f3a}
+.tag .when{margin-top:8px;font-size:13px;color:#9a7f66}
+.holly{position:absolute;right:18px;top:16px;width:64px}
+.resActions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+.resActions .btn{margin:0}
+.pdfMsg{text-align:center;min-height:22px;margin:12px 0 0;color:var(--mute);font-weight:700}
+.warn{margin:16px auto 0;max-width:520px;padding:16px 18px;border-radius:18px;background:rgba(200,16,46,.18);border:1px solid rgba(255,120,140,.45);text-align:center}
+.warn p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+<section class="result" id="resultView" hidden aria-live="polite">
+  <div>
+    <div class="tag" id="tag">
+      <div class="string" aria-hidden="true"></div><div class="hole" aria-hidden="true"></div>
+      <svg class="holly" viewBox="0 0 64 48" aria-hidden="true"><path d="M30 26C22 10 6 12 4 20c8 0 10 8 6 14 8-2 14 2 20-8z" fill="#1f7a4d"/><path d="M34 26c8-16 24-14 26-6-8 0-10 8-6 14-8-2-14 2-20-8z" fill="#2f9a63"/><circle cx="28" cy="30" r="6" fill="#c8102e"/><circle cx="37" cy="31" r="6" fill="#e02443"/><circle cx="32" cy="23" r="6" fill="#c8102e"/></svg>
+      <small>YOU ARE SECRET SANTA FOR</small>
+      <span class="name" id="resName"></span>
+      <p class="hint">Keep it a secret until the gift exchange!</p>
+      <p class="when" id="resWhen"></p>
+    </div>
+    <div class="resActions">
+      <button class="btn" id="pdf" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Download as PDF</button>
+      <button class="btn ghost" id="out2" type="button">Log out</button>
+    </div>
+    <p class="pdfMsg" id="pdfMsg" role="status"></p>
+    <div class="warn" id="warn" hidden>
+      <p><b>Download your PDF first?</b> After you log out, this email can’t log in again, so you won’t see this name here any more.</p>
+      <div class="resActions"><button class="btn" id="warnPdf" type="button">Download PDF</button><button class="btn ghost" id="warnOut" type="button">Log out anyway</button></div>
+  </div>
+</section>
+<style>
+.cardView{flex:1;display:grid;place-items:center;padding:28px 16px 60px}
+.cardWrap{width:min(500px,100%);text-align:center}
+.cardWrap h2{font-size:clamp(34px,6vw,44px);color:var(--gold);margin-bottom:6px}
+.cardWrap>p{margin:0 0 16px;color:var(--mute)}
+.cardWrap img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 30px 70px rgba(0,0,0,.55);background:#0b2f24;aspect-ratio:1240/1754}
+</style>
+<section class="cardView" id="cardView" hidden aria-live="polite">
+  <div class="cardWrap">
+    <h2 id="cardHi">Your Secret Santa card</h2>
+    <p>You’ve already spun the wheel, so here is your match again.</p>
+    <img id="cardShow" alt="Your Secret Santa card">
+    <div class="resActions"><button class="btn" id="pdf2" type="button">Download as PDF</button><button class="btn ghost" id="cardDone" type="button">Done</button></div>
+    <div id="cardMsgSlot"></div>
+  </div>
+</section>
+<style>
+.santaScene{position:fixed;inset:0;z-index:45;display:grid;place-items:center;overflow:hidden;opacity:0;transition:opacity .4s;
+  background:radial-gradient(700px 420px at 50% 20%,rgba(255,240,190,.16),transparent 70%),linear-gradient(#0b2f24,#061c15)}
+.santaScene.on{opacity:1}
+.santaScene::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-60px;height:170px;border-radius:50%;background:linear-gradient(#f4f7f5,#d7e4de)}
+.sWrap{position:relative;z-index:1;width:min(440px,88vw);margin-top:min(140px,18vh);transform:translateX(110vw);transition:transform 1.9s cubic-bezier(.25,.8,.3,1)}
+.s-walk .sWrap{transform:none}
+.sWrap svg{display:block;width:100%;height:auto;overflow:visible}
+.s-walk:not(.s-reach) #santaBody{animation:bob .32s ease-in-out 6 alternate}
+@keyframes bob{to{transform:translateY(-8px)}}
+#sArm{transform-origin:140px 178px;transform-box:view-box}
+.s-reach #sArm{animation:reach 1.7s ease-in-out forwards}
+@keyframes reach{0%{transform:none}35%{transform:rotate(-16deg)}55%{transform:rotate(-16deg)}100%{transform:rotate(58deg)}}
+.s-reach #sack{animation:wiggle .5s ease-in-out 2;transform-origin:85px 320px;transform-box:view-box}
+@keyframes wiggle{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.scroll{position:absolute;left:27%;top:58%;width:min(380px,84vw);transform:translate(-50%,-50%) scale(.12) rotate(-25deg);opacity:0;
+  transition:left .9s cubic-bezier(.3,1.3,.5,1),top .9s cubic-bezier(.3,1.3,.5,1),transform .9s cubic-bezier(.3,1.3,.5,1),opacity .3s}
+.s-pull .scroll{left:50%;top:-6%;transform:translate(-50%,-50%) scale(1);opacity:1}
+.paper{position:relative;padding:22px 30px;text-align:center;color:#3b1d10;border-radius:6px;
+  background:linear-gradient(90deg,#e9d7ad,#fbf3dc 12%,#fff9ea 50%,#fbf3dc 88%,#e9d7ad);box-shadow:0 20px 50px rgba(0,0,0,.5),0 0 60px rgba(244,197,66,.35);
+  clip-path:inset(0 46% 0 46%);transition:clip-path 1s cubic-bezier(.5,0,.2,1)}
+.s-open .paper{clip-path:inset(0 0 0 0)}
+.paper>*{opacity:0;transition:opacity .35s .45s}
+.s-open .paper>*{opacity:1}
+.paper::before,.paper::after{content:"";position:absolute;top:-8px;bottom:-8px;width:16px;border-radius:8px;background:linear-gradient(90deg,#6e4520,#b07a45,#6e4520)}
+.paper::before{left:-6px}.paper::after{right:-6px}
+.paper small{display:block;font-weight:800;font-size:14px;letter-spacing:.04em;color:#7a5a40}
+.paper b{display:block;margin-top:6px;font:700 clamp(38px,9vw,56px)/1.05 "Mountains of Christmas",Georgia,serif;color:#c8102e;overflow-wrap:anywhere}
+.sparkle{position:absolute;left:50%;top:-6%;width:10px;height:10px;opacity:0}
+.s-open .sparkle{animation:spark 1.2s ease-out forwards}
+@keyframes spark{0%{opacity:1;box-shadow:0 0 0 0 #f4c542}100%{opacity:0;box-shadow:-160px -60px 0 2px #f4c542,170px -50px 0 2px #fff,-120px 70px 0 2px #fff,140px 80px 0 2px #f4c542,0 -110px 0 2px #ff6b81,-200px 10px 0 2px #7fd1a8,210px 0 0 2px #ff6b81}}
+.santaSay{position:absolute;z-index:2;bottom:22px;left:0;right:0;text-align:center;font-weight:800;color:#1f3a2f;opacity:0;transition:opacity .4s}
+.s-reach .santaSay{opacity:1}
+</style>
+<div class="santaScene" id="santaScene" hidden aria-hidden="true">
+  <div class="sWrap">
+    <div class="scroll" id="scroll"><div class="paper"><small>YOU ARE SECRET SANTA FOR</small><b id="scrollName"></b></div></div>
+    <div class="sparkle"></div>
+    <svg viewBox="0 0 320 340" aria-hidden="true">
+      <ellipse cx="170" cy="330" rx="130" ry="10" fill="rgba(0,0,0,.25)"/>
+      <g id="sack">
+        <path d="M30 322C2 300 8 222 52 200h70c40 22 42 100 12 122z" fill="#8b5a2b"/>
+        <path d="M44 300c30 12 62 12 92 0" stroke="#6e4520" stroke-width="4" fill="none"/>
+        <rect x="70" y="180" width="26" height="22" rx="3" fill="#c8102e" transform="rotate(-14 83 191)"/><rect x="80" y="178" width="5" height="26" fill="#f4c542" transform="rotate(-14 83 191)"/>
+        <rect x="98" y="184" width="20" height="18" rx="3" fill="#1f7a4d" transform="rotate(12 108 193)"/>
+        <path d="M52 200q35-18 70 0q-35 16-70 0z" fill="#5e3b1a"/>
+      </g>
+      <g id="santaBody">
+        <rect x="150" y="268" width="26" height="46" fill="#c8102e"/><rect x="186" y="268" width="26" height="46" fill="#a50d25"/>
+        <path d="M140 310h40v18h-46z" fill="#1b1b1b"/><path d="M182 310h42v18h-42z" fill="#1b1b1b"/>
+        <path d="M128 172q54-34 108 0l8 108q-62 18-124 0z" fill="#c8102e"/>
+        <rect x="120" y="262" width="124" height="20" rx="10" fill="#fff"/>
+        <rect x="178" y="170" width="12" height="96" fill="#fff"/>
+        <rect x="124" y="222" width="116" height="16" fill="#1b1b1b"/><rect x="172" y="218" width="24" height="24" rx="3" fill="none" stroke="#f4c542" stroke-width="4"/>
+        <path d="M232 178q26 40 12 82" stroke="#a50d25" stroke-width="24" stroke-linecap="round" fill="none"/><circle cx="244" cy="264" r="13" fill="#1b1b1b"/>
+        <circle cx="184" cy="128" r="34" fill="#f3c9a4"/>
+        <path d="M148 128q4 70 36 74q32-4 36-74q-16 22-36 20q-20 2-36-20z" fill="#fff"/>
+        <circle cx="168" cy="138" r="6" fill="#f7a3a3" opacity=".6"/><circle cx="200" cy="138" r="6" fill="#f7a3a3" opacity=".6"/>
+        <path d="M166 146q9-11 18 0q9-11 18 0q-9 10-18 2q-9 8-18-2z" fill="#f2f2f2" stroke="#d9d9d9"/>
+        <circle cx="184" cy="136" r="6" fill="#e88b7a"/>
+        <circle cx="172" cy="122" r="3.6" fill="#2a1a10"/><circle cx="196" cy="122" r="3.6" fill="#2a1a10"/>
+        <path d="M150 108q20-60 90-24l-20 26z" fill="#c8102e"/><circle cx="242" cy="90" r="12" fill="#fff"/>
+        <rect x="144" y="98" width="84" height="22" rx="11" fill="#fff"/>
+      </g>
+      <g id="sArm">
+        <path d="M140 180q-30 20-50 40" stroke="#c8102e" stroke-width="24" stroke-linecap="round" fill="none"/>
+        <circle cx="86" cy="222" r="14" fill="#1b1b1b"/><path d="M96 208l10 10" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </div>
+  <p class="santaSay">Ho ho ho! Let’s see who you got…</p>
+</div>
+<p class="sr" id="announce" aria-live="assertive"></p>
+<style>
+.imgDlg{position:fixed;inset:0;z-index:60;background:rgba(3,18,12,.88);display:grid;place-items:center;padding:16px;overflow:auto}
+.imgBox{width:min(520px,100%);text-align:center}
+.imgBox img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:14px;box-shadow:0 30px 70px rgba(0,0,0,.6);-webkit-touch-callout:default;user-select:auto}
+.imgBox h2{font-size:32px;color:var(--gold);margin:0 0 6px}
+.imgBox p{margin:0 0 14px;color:var(--snow)}
+.imgBox .btn{margin-top:16px}
+</style>
+<div class="imgDlg" id="imgDlg" hidden role="dialog" aria-modal="true" aria-labelledby="imgT">
+  <div class="imgBox">
+    <h2 id="imgT">Save your Secret Santa card</h2>
+    <p id="imgHow">On a phone: press and hold the card, then tap <b>Save image</b> (or <b>Download image</b>). On a computer: right-click the card and choose <b>Save image as…</b></p>
+    <img id="cardImg" alt="Your Secret Santa card">
+    <button class="btn" id="imgClose" type="button">Done</button>
+  </div>
+</div>
+<style>
+.admDlg .imgBox{width:min(560px,100%);text-align:left;background:var(--card);border:1px solid rgba(244,197,66,.35);border-radius:24px;padding:24px clamp(16px,4vw,28px)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.stat{flex:1 1 120px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07)}
+.stat b{display:block;font:700 36px/1 "Mountains of Christmas",Georgia,serif;color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px;max-height:30vh;overflow:auto}
+.chips span{font-size:14px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.1)}
+.chips span.y{background:var(--gold);color:#3a2400;font-weight:800}
+.admRow{display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<div class="imgDlg admDlg" id="admDlg" hidden role="dialog" aria-modal="true" aria-labelledby="admT">
+  <div class="imgBox">
+    <h2 id="admT">Organizer</h2>
+    <p class="muted" style="color:var(--mute);margin:0">Who has spun (gold) and who hasn’t. Results stay secret here.</p>
+    <div class="stats"><div class="stat"><b id="aTotal">0</b>on the list</div><div class="stat"><b id="aPins">0</b>set a PIN</div><div class="stat"><b id="aSpun">0</b>have spun</div></div>
+    <div class="chips" id="aChips"></div>
+    <p class="err" id="aMsg" role="status" style="color:var(--gold)"></p>
+    <div class="admRow" id="aBtns"><button class="btn red" id="aReset" type="button">Let everyone spin again</button><button class="btn ghost" id="aClose" type="button">Close</button></div>
+    <div class="warn" id="aConfirm" hidden><p><b>Clear every spin?</b> Everyone, including people who already spun, can log in again and spin for a fresh random name. PINs are kept. This can’t be undone.</p>
+      <div class="resActions"><button class="btn red" id="aYes" type="button">Yes, reset for everyone</button><button class="btn ghost" id="aNo" type="button">Cancel</button></div></div>
+  </div>
+</div>
+</div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2, mod = (a, m) => ((a % m) + m) % m;
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+/* ---------- talking to the Apps Script server ---------- */
+// Your Apps Script Web app URL (Deploy > Manage deployments > Web app URL, ends in /exec).
+const API_URL = 'https://script.google.com/macros/s/AKfycbzmwbHHLF4kO9RVvOsxcP2Z9nXR9sM8j6DcfLZzhUWYRPta-8Qjgd3V2WFRBgSwvDD85g/exec';
+const BLOCKED = 'The Secret Santa server isn’t open to everyone yet. Organizer: in Apps Script click Deploy → Manage deployments → ✏️ Edit → Who has access: Anyone → Version: New version → Deploy.';
+async function run(fn, ...args) {
+  if (!/^https:\/\/script\.google\.com\//.test(API_URL)) return { error: 'Setup isn’t finished: the Web app URL is missing in index.html.' };
+  let r;
+  try {
+    r = await fetch(API_URL, { method: 'POST', redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },    // plain text avoids a CORS pre-check
+      body: JSON.stringify({ action: fn, args }) });
+  } catch (e) {
+    if (navigator.onLine === false) throw e;
+    return { error: BLOCKED };                                     // Google answered with a sign-in page
+  }
+  const text = await r.text();
+  try { return JSON.parse(text); }
+  catch (e) { return { error: /accounts\.google\.com|ServiceLogin|<html/i.test(text) ? BLOCKED : 'The server sent an unexpected answer. Try again.' }; }
+}
+let memToken = null;
+const tokenGet = () => store.get('santa-token') || memToken;
+const tokenSet = t => { memToken = t; if (t) store.set('santa-token', t); else store.del('santa-token'); };
+const NET = 'Couldn’t reach the server. Check your connection and try again.';
+
+/* ---------- snow ---------- */
+(function snow() {
+  const cv = $('snow'), ctx = cv.getContext('2d'); let W, H, flakes = [];
+  const mk = any => { const r = Math.random() ** 2 * 3.2 + .8; return { x: Math.random() * W, y: any ? Math.random() * H : -10, r, s: r * .35 + .3, w: Math.random() * 6.28, a: .35 + r / 5 }; };
+  function size() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); flakes = Array.from({ length: Math.round(Math.min(160, W * H / 9000)) }, () => mk(true)); }
+  function frame() { ctx.clearRect(0, 0, W, H); for (const f of flakes) { f.y += f.s; f.w += .012; f.x += Math.sin(f.w) * .35; if (f.y > H + 10) Object.assign(f, mk(false)); ctx.globalAlpha = f.a; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fillStyle = '#fff'; ctx.fill(); } ctx.globalAlpha = 1; if (!reduce) requestAnimationFrame(frame); }
+  size(); addEventListener('resize', size); frame();
+})();
+
+/* ---------- confetti ---------- */
+function starPath(ctx, x, y, R, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+function confetti(x0, y0) {
+  if (reduce) return;
+  const cv = $('confetti'), ctx = cv.getContext('2d'), d = Math.min(devicePixelRatio || 1, 2);
+  cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  const colors = ['#c8102e', '#f4c542', '#1f7a4d', '#f7f2e8', '#ff6b81', '#7fd1a8'];
+  const bits = Array.from({ length: 220 }, () => { const a = Math.random() * TAU, v = 6 + Math.random() * 11; return { x: x0, y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, rot: Math.random() * 6, vr: (Math.random() - .5) * .4, w: 6 + Math.random() * 7, h: 4 + Math.random() * 5, c: colors[(Math.random() * colors.length) | 0], star: Math.random() < .18 }; });
+  const t0 = performance.now();
+  (function step(t) { const life = (t - t0) / 1000; ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const b of bits) { b.vy += .32; b.vx *= .985; b.vy *= .985; b.x += b.vx; b.y += b.vy; b.rot += b.vr; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.globalAlpha = Math.max(0, 1 - life / 3.6); ctx.fillStyle = b.c; if (b.star) { starPath(ctx, 0, 0, b.w * .8, b.w * .35); ctx.fill(); } else ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore(); }
+    if (life < 3.6) requestAnimationFrame(step); else ctx.clearRect(0, 0, innerWidth, innerHeight); })(t0);
+}
+
+/* ---------- sounds (made in the browser) ---------- */
+let ac = null, muted = store.get('santa-muted') === true;
+function tone(freq, start, dur, type, vol) {
+  if (muted) return;
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { return; }
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ac.currentTime + start); g.gain.linearRampToValueAtTime(vol || .18, ac.currentTime + start + .008); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + start + dur);
+  o.connect(g).connect(ac.destination); o.start(ac.currentTime + start); o.stop(ac.currentTime + start + dur + .02);
+}
+const sound = {
+  tick: () => tone(2100, 0, .03, 'square', .05), pop: () => tone(660, 0, .12, 'triangle', .14),
+  win: () => { [784, 988, 1175, 1568, 1319, 1568].forEach((f, i) => tone(f, i * .11, .5, 'sine', .16)); [392, 494, 587].forEach(f => tone(f, .66, 1.2, 'triangle', .07)); },
+  bells: () => [1319, 1319, 1319, 0, 1319, 1319, 1319].forEach((f, i) => f && tone(f, i * .16, .35, 'sine', .12)),
+};
+(function soundButton() {
+  const b = document.createElement('button'); b.className = 'sound'; b.type = 'button';
+  const set = () => { b.textContent = muted ? '🔇' : '🔔'; b.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); };
+  set(); b.onclick = () => { muted = !muted; store.set('santa-muted', muted); set(); sound.pop(); }; document.body.append(b);
+})();
+
+/* ---------- ornaments on the login screen ---------- */
+(function ornaments() {
+  const cols = [['#c8102e', '#ff6b81'], ['#f4c542', '#fff1b0'], ['#1f7a4d', '#7fd1a8'], ['#2b5fab', '#9cc1ff'], ['#f7f2e8', '#ffffff']];
+  const n = Math.max(5, Math.min(11, Math.round(innerWidth / 130)));
+  $('orns').innerHTML = Array.from({ length: n }, (_, i) => { const [c, h] = cols[i % cols.length], x = (i + .5) / n * 100, len = 30 + (i * 37 % 60), r = 16 + (i * 13 % 10);
+    return `<div class="orn" style="left:calc(${x}% - ${r}px);animation-delay:-${(i * .7) % 3}s"><svg width="${r * 2}" height="${len + r * 2 + 8}"><line x1="${r}" y1="0" x2="${r}" y2="${len}" stroke="#d9c79a" stroke-width="1.5"/><rect x="${r - 5}" y="${len - 2}" width="10" height="8" rx="2" fill="#c9961a"/><circle cx="${r}" cy="${len + r + 6}" r="${r}" fill="${c}"/><circle cx="${r - r * .35}" cy="${len + r - r * .3 + 6}" r="${r * .3}" fill="${h}" opacity=".55"/></svg></div>`; }).join('');
+})();
+
+/* ---------- wheel ---------- */
+const PAL = [{ bg: '#c8102e', hi: '#e8304b', fg: '#ffffff' }, { bg: '#f4c542', hi: '#ffe07a', fg: '#3a2400' }, { bg: '#1f7a4d', hi: '#2f9a63', fg: '#ffffff' }, { bg: '#f7f2e8', hi: '#ffffff', fg: '#8f0b20' }];
+const cv = $('wheel'), ctx = cv.getContext('2d');
+const W = { names: [], angle: Math.random() * TAU, spinning: false, won: -1, wonAt: 0, flap: 0, flapV: 0, lastIdx: -1, S: 400, running: false };
+function size() {
+  const S = Math.max(260, Math.min($('stage').clientWidth || 400, 580, innerHeight - 170)), d = Math.min(devicePixelRatio || 1, 2);
+  W.S = S; cv.style.width = cv.style.height = S + 'px'; cv.width = cv.height = Math.round(S * d); ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', () => { if (W.running) size(); });
+const segColor = (i, n) => { let k = i % 4; if (i === n - 1 && n > 1 && k === 0) k = 2; return PAL[k]; };
+const SLICES = 40;                                   // fixed: the wheel never shows how many people are left
+const idxAtPointer = () => Math.floor(mod(-Math.PI / 2 - W.angle, TAU) / (TAU / SLICES)) % SLICES;
+function fitText(text, maxW, fs) {
+  ctx.font = `800 ${fs}px Nunito, system-ui, sans-serif`;
+  while (ctx.measureText(text).width > maxW && fs > 9) { fs -= .5; ctx.font = `800 ${fs}px Nunito, system-ui, sans-serif`; }
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text; while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…';
+}
+function draw(now) {
+  const S = W.S, c = S / 2, R = c - 4, rim = Math.max(18, S * .065), r = R - rim, n = SLICES, seg = TAU / n;
+  ctx.clearRect(0, 0, S, S);
+  const rg = ctx.createRadialGradient(c, c, r, c, c, R); rg.addColorStop(0, '#5c0715'); rg.addColorStop(.45, '#c8102e'); rg.addColorStop(1, '#6e0a19');
+  ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.arc(c, c, r, 0, TAU, true); ctx.fillStyle = rg; ctx.fill();
+  ctx.beginPath(); ctx.arc(c, c, R - 1, 0, TAU); ctx.strokeStyle = '#f4c542'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(c, c, r + 1, 0, TAU); ctx.lineWidth = 3; ctx.stroke();
+  const NB = 28, br = Math.max(3.2, rim * .2), tk = Math.floor(now / (W.spinning ? 55 : 420));
+  for (let i = 0; i < NB; i++) {
+    const a = i / NB * TAU, x = c + Math.cos(a) * (R - rim / 2), y = c + Math.sin(a) * (R - rim / 2);
+    const lit = W.won >= 0 ? Math.floor(now / 180) % 2 === 0 : W.spinning ? mod(i - tk, 4) === 0 : (i + tk) % 2 === 0;
+    ctx.beginPath(); ctx.arc(x, y, br, 0, TAU);
+    if (lit) { ctx.shadowColor = '#ffe9a0'; ctx.shadowBlur = br * 4; ctx.fillStyle = '#fff6cf'; } else { ctx.shadowBlur = 0; ctx.fillStyle = '#8a6a1a'; }
+    ctx.fill(); ctx.shadowBlur = 0;
+  }
+  ctx.save(); ctx.translate(c, c); ctx.rotate(W.angle);
+  const fsBase = Math.min(r * .085, Math.max(10, r * seg * .42));
+  for (let i = 0; i < n; i++) {
+    const col = { fg: '#f4c542' }, a0 = i * seg, g = ctx.createRadialGradient(0, 0, r * .15, 0, 0, r);
+    g.addColorStop(0, '#e8304b'); g.addColorStop(1, '#a50d25');                 // one color: Christmas red
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a0, a0 + seg); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = 'rgba(244,197,66,.9)'; ctx.lineWidth = 2; ctx.stroke();      // gold split lines
+    if (i === W.won) { ctx.fillStyle = `rgba(255,236,150,${.35 + .35 * Math.sin((now - W.wonAt) / 120)})`; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#fff6cf'; ctx.stroke(); }
+    // no names on the wheel, just a little star in each slice
+    ctx.save(); ctx.rotate(a0 + seg / 2); const sr = Math.max(4, Math.min(r * .055, r * seg * .28));
+    starPath(ctx, r * .8, 0, sr, sr * .45); ctx.fillStyle = col.fg; ctx.globalAlpha = .9; ctx.fill(); ctx.globalAlpha = 1; ctx.restore();
+  }
+  const sh = ctx.createRadialGradient(0, 0, r * .6, 0, 0, r); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.22)');
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fillStyle = sh; ctx.fill(); ctx.restore();
+  const hr = Math.max(34, r * .2), hg = ctx.createRadialGradient(c - hr * .3, c - hr * .35, hr * .1, c, c, hr);
+  hg.addColorStop(0, '#fff1b0'); hg.addColorStop(.55, '#f4c542'); hg.addColorStop(1, '#a87a10');
+  ctx.beginPath(); ctx.arc(c, c, hr + 6, 0, TAU); ctx.fillStyle = '#7a0a1c'; ctx.fill();
+  ctx.beginPath(); ctx.arc(c, c, hr, 0, TAU); ctx.fillStyle = hg; ctx.fill();
+  starPath(ctx, c, c - hr * .22, hr * .42, hr * .18); ctx.fillStyle = '#c8102e'; ctx.fill();
+  ctx.fillStyle = '#5a1a00'; ctx.font = `800 ${Math.round(hr * .34)}px Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(W.spinning ? '…' : W.won >= 0 ? '★' : 'SPIN', c, c + hr * .42);
+  const pw = Math.max(18, S * .045), ph = Math.max(36, S * .09);
+  ctx.save(); ctx.translate(c, c - R + 4); ctx.rotate(W.flap); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+  ctx.beginPath(); ctx.moveTo(-pw, 0); ctx.lineTo(pw, 0); ctx.lineTo(0, ph); ctx.closePath();
+  const pg = ctx.createLinearGradient(-pw, 0, pw, 0); pg.addColorStop(0, '#c9961a'); pg.addColorStop(.5, '#fff1b0'); pg.addColorStop(1, '#c9961a');
+  ctx.fillStyle = pg; ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.strokeStyle = '#7a5a0c'; ctx.lineWidth = 1.5; ctx.stroke();
+  starPath(ctx, 0, -2, pw * .95, pw * .42); ctx.fillStyle = '#f4c542'; ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function loop(now) {
+  if (!W.running) return;
+  if (!W.spinning && W.won < 0 && !reduce) W.angle += .0016;
+  W.flapV += -W.flap * .28; W.flapV *= .72; W.flap += W.flapV;
+  draw(now); requestAnimationFrame(loop);
+}
+function spinTo(idx) {
+  return new Promise(done => {
+    const n = SLICES, seg = TAU / n, jitter = (Math.random() - .5) * seg * .62;
+    const target = -Math.PI / 2 - (idx + .5) * seg - jitter, turns = reduce ? 1 : 6 + Math.floor(Math.random() * 3);
+    const windBack = reduce ? 0 : .28, start = W.angle - windBack, delta = mod(target - start, TAU) + turns * TAU;
+    const prep = reduce ? 0 : 380, dur = reduce ? 1200 : 7600, a0 = W.angle, t0 = performance.now();
+    W.spinning = true; W.lastIdx = idxAtPointer();
+    (function step(now) {
+      const el = now - t0;
+      if (el < prep) W.angle = a0 - windBack * Math.sin(el / prep * Math.PI / 2);
+      else { const t = Math.min(1, (el - prep) / dur); W.angle = start + delta * (1 - Math.pow(1 - t, 4.2)); if (t >= 1) { W.spinning = false; done(); return; } }
+      const k = idxAtPointer(); if (k !== W.lastIdx) { W.lastIdx = k; W.flap = -.55; W.flapV = 0; sound.tick(); }
+      requestAnimationFrame(step);
+    })(t0);
+  });
+}
+
+/* ---------- PIN boxes ---------- */
+function pinBoxes(el, onDone) {
+  el.innerHTML = '';
+  const boxes = Array.from({ length: 4 }, (_, i) => { const b = document.createElement('input'); b.type = 'password'; b.inputMode = 'numeric'; b.autocomplete = 'off'; b.maxLength = 1; b.pattern = '[0-9]*'; b.setAttribute('aria-label', 'PIN digit ' + (i + 1)); el.append(b); return b; });
+  const value = () => boxes.map(b => b.value).join('');
+  boxes.forEach((b, i) => {
+    b.addEventListener('input', () => { b.value = b.value.replace(/\D/g, '').slice(-1); b.classList.toggle('filled', !!b.value); if (b.value) { sound.tick(); if (i < 3) boxes[i + 1].focus(); else if (value().length === 4) onDone && onDone(); } });
+    b.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !b.value && i > 0) { boxes[i - 1].focus(); boxes[i - 1].value = ''; boxes[i - 1].classList.remove('filled'); }
+      if (e.key === 'ArrowLeft' && i > 0) boxes[i - 1].focus();
+      if (e.key === 'ArrowRight' && i < 3) boxes[i + 1].focus();
+      if (e.key === 'Enter' && value().length === 4) onDone && onDone();
+    });
+    b.addEventListener('paste', e => { const t = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 4); if (!t) return; e.preventDefault(); t.split('').forEach((c, k) => { boxes[k].value = c; boxes[k].classList.add('filled'); }); boxes[Math.min(t.length, 3)].focus(); if (t.length === 4) onDone && onDone(); });
+  });
+  return { value, focus() { (boxes.find(b => !b.value) || boxes[3]).focus(); }, clear() { boxes.forEach(b => { b.value = ''; b.classList.remove('filled'); }); boxes[0].focus(); }, shake() { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } };
+}
+
+/* ---------- flow ---------- */
+let email = '', busy = false;
+function view(name) { $('loginView').hidden = name !== 'login'; $('spinView').hidden = name !== 'spin'; $('resultView').hidden = name !== 'result'; $('cardView').hidden = name !== 'card'; $('top').hidden = name === 'login' || name === 'card'; }
+function step(id) { $('boot').hidden = true; ['sEmail', 'sNew', 'sPin'].forEach(s => $(s).classList.toggle('on', s === id)); }
+function fail(errEl, msg, shakeEl) { $(errEl).textContent = msg; const el = shakeEl || $(errEl).closest('.step') || $(errEl); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+function showLogin() { view('login'); step('sEmail'); $('email').focus(); }
+
+// 1. email
+async function goEmail() {
+  if (busy) return;
+  email = $('email').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return fail('eEmail', 'Enter your email address.');
+  busy = true; $('go').disabled = true; $('eEmail').textContent = 'Checking…';
+  let r; try { r = await run('checkEmail', email); } catch (e) { r = { error: NET }; }
+  busy = false; $('go').disabled = false;
+  if (r.error) return fail('eEmail', r.error);
+  $('eEmail').textContent = ''; sound.pop();
+  if (r.hasPin) { $('hiPin').textContent = `Welcome back, ${r.name}!`; step('sPin'); login.clear(); }
+  else { $('hiNew').textContent = `Hi ${r.name}!`; step('sNew'); new1.clear(); new2.clear(); new1.focus(); }
+}
+$('go').addEventListener('click', goEmail);
+$('email').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); goEmail(); } });
+
+// 2a. first visit: create the PIN
+const new1 = pinBoxes($('pNew1'), () => new2.focus());
+const new2 = pinBoxes($('pNew2'), () => setPin());
+async function setPin() {
+  if (busy) return;
+  const pin = new1.value(), confirm = new2.value();
+  if (pin.length !== 4) { new1.shake(); return fail('eNew', 'Your PIN needs 4 digits.', $('pNew1')); }
+  if (pin !== confirm) { new2.clear(); return fail('eNew', 'The two PINs don’t match. Type it again.', $('pNew2')); }
+  busy = true; $('bNew').disabled = true; $('eNew').textContent = 'Saving your PIN…';
+  let r; try { r = await run('setPin', email, pin, confirm); } catch (e) { r = { error: NET }; }
+  busy = false; $('bNew').disabled = false;
+  if (r.error) return fail('eNew', r.error);
+  $('eNew').textContent = ''; tokenSet(r.token); sound.bells(); start();
+}
+$('bNew').addEventListener('click', setPin);
+
+// 2b. returning: enter the PIN
+const login = pinBoxes($('pLogin'), () => doLogin());
+async function doLogin() {
+  if (busy) return;
+  const pin = login.value();
+  if (pin.length !== 4) { login.shake(); return fail('ePin', 'Your PIN has 4 digits.', $('pLogin')); }
+  busy = true; $('bPin').disabled = true; $('ePin').textContent = 'Checking…';
+  let r; try { r = await run('login', email, pin); } catch (e) { r = { error: NET }; }
+  busy = false; $('bPin').disabled = false;
+  if (r.spunCard) { $('ePin').textContent = ''; login.clear(); return showCard(r.spunCard); }
+  if (r.error) { login.clear(); return fail('ePin', r.error, $('pLogin')); }
+  $('ePin').textContent = ''; tokenSet(r.token); sound.bells(); start();
+}
+$('bPin').addEventListener('click', doLogin);
+document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { step('sEmail'); $('email').select(); }));
+
+// 3. wheel or result
+let ME = null;
+async function start() {
+  const t = tokenGet();
+  if (!t) return showLogin();
+  let d; try { d = await run('me', t); } catch (e) { view('login'); step('sEmail'); $('eEmail').textContent = NET; return; }
+  if (d.signedOut) { tokenSet(null); return showLogin(); }
+  if (d.error) { view('login'); step('sEmail'); $('eEmail').textContent = d.error; return; }
+  ME = d; $('adm').hidden = !d.admin;
+  $('me').textContent = d.name; $('av').textContent = d.name.trim().charAt(0).toUpperCase();
+  if (d.spun) return showResult(d.result, d.spunAt, false);
+  view('spin'); $('stage').classList.remove('gone'); $('spin').disabled = false; W.won = -1;
+  W.names = d.wheel || [];
+  if (!W.names.length) { $('spin').disabled = true; $('eSpin').textContent = 'There are no names left on the wheel. Ask the organizer.'; }
+  if (!W.running) { W.running = true; size(); requestAnimationFrame(loop); } else size();
+  if (document.fonts) document.fonts.ready.then(() => draw(performance.now()));
+}
+
+async function doSpin() {
+  if (!ME || W.spinning || W.won >= 0 || $('spin').disabled) return;
+  $('spin').disabled = true; $('eSpin').textContent = '';
+  let r; try { r = await run('spin', tokenGet()); } catch (e) { r = { error: NET }; }
+  if (r.signedOut) { tokenSet(null); return showLogin(); }
+  if (r.error) { $('spin').disabled = false; $('eSpin').textContent = r.error; return; }
+  if (r.index < 0 || !r.wheel.length) return showResult(r.result, new Date().toISOString(), true);
+  W.names = r.wheel;                                   // the wheel exactly as the server saw it
+  const stopAt = Math.floor(Math.random() * SLICES);         // where it stops is just for show
+  await spinTo(stopAt);
+  W.won = stopAt; W.wonAt = performance.now();
+  sound.bells();
+  await new Promise(res => setTimeout(res, 900));             // a moment on the glowing slice
+  await santaReveal(r.result);
+  $('announce').textContent = `Santa pulled out ${r.result}.`;
+  showResult(r.result, new Date().toISOString(), true);
+}
+$('spin').addEventListener('click', doSpin);
+
+/* ---------- Santa walks in, reaches into his sack and pulls out the name ---------- */
+function santaReveal(name) {
+  return new Promise(done => {
+    const sc = $('santaScene');
+    $('scrollName').textContent = name;
+    sc.className = 'santaScene'; sc.hidden = false; void sc.offsetWidth;
+    const steps = reduce
+      ? [[0, 'on s-walk s-pull s-open']]
+      : [[20, 'on'], [60, 'on s-walk'], [2100, 'on s-walk s-reach'], [3200, 'on s-walk s-reach s-pull'], [4100, 'on s-walk s-reach s-pull s-open']];
+    steps.forEach(([t, c]) => setTimeout(() => { sc.className = 'santaScene ' + c; }, t));
+    setTimeout(() => { sound.win(); const b = $('scroll').getBoundingClientRect(); confetti(b.left + b.width / 2, b.top + b.height / 2); }, reduce ? 100 : 4300);
+    setTimeout(() => { sc.classList.remove('on'); setTimeout(() => { sc.hidden = true; done(); }, 450); }, reduce ? 1800 : 7200);
+  });
+}
+cv.addEventListener('click', e => { const b = cv.getBoundingClientRect(); if (Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) < Math.max(40, W.S * .14)) doSpin(); });
+
+let CUR = null, downloaded = false;
+function showResult(name, when, celebrate) {
+  W.running = false; view('result');
+  CUR = { giver: ME ? ME.name : '', to: name || '?', when }; downloaded = false;
+  $('resName').textContent = CUR.to; $('warn').hidden = true;
+  const acts = $('resultView').querySelector('.resActions'); acts.after($('pdfMsg')); $('pdfMsg').textContent = '';
+  try { $('resWhen').textContent = when ? 'Spun on ' + new Date(when).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''; } catch (e) {}
+  const t = $('tag'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
+  if (celebrate) setTimeout(() => confetti(innerWidth / 2, innerHeight * .35), 500); else sound.bells();
+}
+
+/* ---------- the PDF: an A4 Christmas card drawn on a canvas, then placed in a PDF ---------- */
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function fitFont(c, text, weight, family, max, min, width) { let f = max; do { c.font = `${weight} ${f}px ${family}`; if (c.measureText(text).width <= width) break; f -= 4; } while (f > min); return f; }
+async function drawCard(giver, receiver, when) {
+  const T = '"Mountains of Christmas", Georgia, serif', B = 'Nunito, "Segoe UI", Arial, sans-serif';
+  try { await Promise.all([document.fonts.load(`700 120px "Mountains of Christmas"`), document.fonts.load('800 40px Nunito'), document.fonts.load('700 40px Nunito')]); } catch (e) {}
+  const Wd = 1240, Ht = 1754, cv2 = document.createElement('canvas'); cv2.width = Wd; cv2.height = Ht;
+  const c = cv2.getContext('2d'), cx = Wd / 2;
+  // night sky
+  let g = c.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, '#14503c'); g.addColorStop(.45, '#0b2f24'); g.addColorStop(1, '#061c15');
+  c.fillStyle = g; c.fillRect(0, 0, Wd, Ht);
+  g = c.createRadialGradient(cx, 0, 0, cx, 0, 900); g.addColorStop(0, 'rgba(255,240,190,.18)'); g.addColorStop(1, 'rgba(255,240,190,0)'); c.fillStyle = g; c.fillRect(0, 0, Wd, Ht);
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 230; i++) { const r = rnd() ** 2 * 5 + 1.2; c.globalAlpha = .25 + rnd() * .55; c.beginPath(); c.arc(rnd() * Wd, rnd() * Ht, r, 0, TAU); c.fillStyle = '#fff'; c.fill(); }
+  c.globalAlpha = 1;
+  // gold frame
+  c.lineWidth = 6; c.strokeStyle = '#f4c542'; rr(c, 44, 44, Wd - 88, Ht - 88, 36); c.stroke();
+  c.lineWidth = 2; c.strokeStyle = 'rgba(244,197,66,.55)'; rr(c, 62, 62, Wd - 124, Ht - 124, 28); c.stroke();
+  // garland + ornaments
+  c.lineWidth = 5; c.strokeStyle = '#3f7a5e'; c.beginPath(); c.moveTo(62, 110); c.quadraticCurveTo(Wd / 4, 200, cx, 130); c.quadraticCurveTo(Wd * .75, 70, Wd - 62, 120); c.stroke();
+  const orn = [['#c8102e', '#ff6b81'], ['#f4c542', '#fff1b0'], ['#1f7a4d', '#7fd1a8'], ['#2b5fab', '#9cc1ff'], ['#f7f2e8', '#ffffff']];
+  [[150, 150, 34, 0], [300, 168, 44, 1], [470, 150, 30, 2], [770, 112, 40, 3], [930, 100, 30, 4], [1090, 116, 38, 0]].forEach(([x, top, r, k]) => {
+    const len = 40 + (x % 70), y = top + len + r;
+    c.strokeStyle = '#d9c79a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, top); c.lineTo(x, top + len); c.stroke();
+    c.fillStyle = '#c9961a'; c.fillRect(x - 9, top + len - 4, 18, 14);
+    const og = c.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r); og.addColorStop(0, orn[k][1]); og.addColorStop(1, orn[k][0]);
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = og; c.fill();
+  });
+  // title
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.font = `700 150px ${T}`;
+  const w1 = c.measureText('Secret ').width, w2 = c.measureText('Santa').width, x0 = cx - (w1 + w2) / 2;
+  c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
+  c.textAlign = 'left'; c.fillStyle = '#f7f2e8'; c.fillText('Secret ', x0, 420); c.fillStyle = '#f4c542'; c.fillText('Santa', x0 + w1, 420);
+  c.shadowColor = 'transparent'; c.textAlign = 'center';
+  c.font = `700 38px ${B}`; c.fillStyle = '#b6cdc2'; c.fillText(`Christmas gift exchange ${new Date(when || Date.now()).getFullYear()}`, cx, 486);
+  // gift tag
+  const tx = 170, ty = 590, tw = Wd - 340, th = 720;
+  c.strokeStyle = '#c8102e'; c.lineWidth = 7; c.beginPath(); c.moveTo(cx, 520); c.lineTo(cx, ty + 52); c.stroke();
+  c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 50; c.shadowOffsetY = 24;
+  g = c.createLinearGradient(tx, ty, tx + tw, ty + th); g.addColorStop(0, '#fffdf6'); g.addColorStop(1, '#f6ecd6');
+  rr(c, tx, ty, tw, th, 46); c.fillStyle = g; c.fill(); c.shadowColor = 'transparent';
+  c.lineWidth = 5; c.strokeStyle = '#f4c542'; rr(c, tx + 22, ty + 22, tw - 44, th - 44, 32); c.stroke();
+  c.beginPath(); c.arc(cx, ty + 60, 22, 0, TAU); c.fillStyle = '#0b2f24'; c.fill(); c.lineWidth = 8; c.strokeStyle = '#f4c542'; c.stroke();
+  // holly
+  const hx = tx + tw - 130, hy = ty + 92;
+  c.fillStyle = '#1f7a4d'; c.beginPath(); c.ellipse(hx - 34, hy, 46, 20, -.5, 0, TAU); c.fill();
+  c.fillStyle = '#2f9a63'; c.beginPath(); c.ellipse(hx + 34, hy, 46, 20, .5, 0, TAU); c.fill();
+  [[-12, 8, '#c8102e'], [14, 10, '#e02443'], [0, -10, '#c8102e']].forEach(([dx, dy, col]) => { c.beginPath(); c.arc(hx + dx, hy + dy, 15, 0, TAU); c.fillStyle = col; c.fill(); });
+  // words on the tag
+  c.fillStyle = '#7a5a40'; c.font = `800 34px ${B}`;
+  c.fillText(('Dear ' + giver + ',').toUpperCase(), cx, ty + 200);
+  c.fillStyle = '#3b1d10'; c.font = `700 44px ${B}`; c.fillText('you are Secret Santa for', cx, ty + 280);
+  const fs = fitFont(c, receiver, 700, T, 190, 70, tw - 140);
+  c.fillStyle = '#c8102e'; c.font = `700 ${fs}px ${T}`; c.fillText(receiver, cx, ty + 300 + fs * .95);
+  const ly = ty + 330 + fs * .95 + 40;
+  c.strokeStyle = '#e0c98f'; c.lineWidth = 3; c.beginPath(); c.moveTo(cx - 260, ly); c.lineTo(cx - 40, ly); c.moveTo(cx + 40, ly); c.lineTo(cx + 260, ly); c.stroke();
+  starPath(c, cx, ly, 26, 11); c.fillStyle = '#f4c542'; c.fill();
+  c.fillStyle = '#6b4f3a'; c.font = `700 36px ${B}`; c.fillText('Keep it a secret until the gift exchange!', cx, ly + 90);
+  // little present
+  const px = cx - 110, py = 1400, pw = 220;
+  c.fillStyle = '#c8102e'; rr(c, px, py + 50, pw, 150, 10); c.fill();
+  c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(px, py + 50, pw, 14);
+  c.fillStyle = '#e8304b'; rr(c, px - 14, py + 14, pw + 28, 46, 8); c.fill();
+  c.fillStyle = '#f4c542'; c.fillRect(cx - 16, py + 14, 32, 186);
+  c.beginPath(); c.ellipse(cx - 46, py, 50, 26, -.35, 0, TAU); c.ellipse(cx + 46, py, 50, 26, .35, 0, TAU); c.fill();
+  c.beginPath(); c.arc(cx, py + 6, 18, 0, TAU); c.fillStyle = '#c9961a'; c.fill();
+  // footer
+  c.fillStyle = '#b6cdc2'; c.font = `700 30px ${B}`;
+  let ws = ''; try { ws = new Date(when).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' }); } catch (e) {}
+  if (ws) c.fillText('Spun on ' + ws, cx, 1660);
+  return cv2;
+}
+
+async function downloadPdf() {
+  const btns = [$('pdf'), $('warnPdf')]; btns.forEach(b => b.disabled = true);
+  $('pdfMsg').textContent = 'Wrapping your PDF…';
+  try {
+    if (!window.jspdf) throw new Error('nolib');
+    const card = await drawCard(CUR.giver, CUR.to, CUR.when);
+    const pdf = new jspdf.jsPDF({ unit: 'pt', format: 'a4', compress: true });
+    pdf.setProperties({ title: 'Secret Santa – ' + CUR.giver });
+    pdf.addImage(card.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 595.28, 841.89);
+    const blob = pdf.output('blob'), filename = `Secret Santa - ${CUR.giver}.pdf`;
+    let saved = false;
+    let dl = null;
+    try { dl = window.claude && claude.use ? await claude.use('downloads') : null; } catch (e) {}
+    if (dl) {
+      try { await dl.save({ filename, data: blob }); saved = true; }
+      catch (e) {
+        if (e && e.code === 'declined') { $('pdfMsg').textContent = 'Download cancelled.'; return; }
+        // any other refusal (not allowed for this visitor, app can't save files…): fall through to the picture
+      }
+    }
+    if (!saved && window.self === window.top) {     // opened directly (github.io or the HTML file): a normal download works
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); saved = true;
+    }
+    if (!saved) {                                    // anyone else: show the card as a picture they can save themselves
+      $('cardImg').src = card.toDataURL('image/png');
+      $('imgDlg').hidden = false; $('imgClose').focus();
+      $('pdfMsg').textContent = 'Save the card picture to keep your match.';
+      return;
+    }
+    downloaded = true;
+    $('pdfMsg').textContent = 'Your PDF is downloaded. 🎁'; sound.pop();
+  } catch (e) {
+    $('pdfMsg').textContent = e && e.message === 'nolib' ? 'Couldn’t load the PDF maker. Check your connection and try again.' : 'Couldn’t make the PDF. Try again.';
+  } finally { btns.forEach(b => b.disabled = false); }
+}
+$('pdf').addEventListener('click', downloadPdf);
+$('warnPdf').addEventListener('click', async () => { await downloadPdf(); if (downloaded) $('warn').hidden = true; });
+$('imgClose').addEventListener('click', () => { $('imgDlg').hidden = true; downloaded = true; $('warn').hidden = true; $('pdf').focus(); });
+
+/* ---------- already spun: show their card ---------- */
+async function showCard(c) {
+  CUR = { giver: c.name, to: c.to, when: c.spunAt }; downloaded = false;
+  $('cardHi').textContent = `Merry Christmas, ${c.name}!`;
+  $('cardMsgSlot').append($('pdfMsg')); $('pdfMsg').textContent = 'Wrapping your card…';
+  $('cardShow').removeAttribute('src');
+  view('card'); sound.bells();
+  try { const cvs = await drawCard(c.name, c.to, c.spunAt); $('cardShow').src = cvs.toDataURL('image/jpeg', 0.9); $('pdfMsg').textContent = ''; }
+  catch (e) { $('pdfMsg').textContent = 'Couldn’t draw your card. Reload and try again.'; }
+}
+$('pdf2').addEventListener('click', downloadPdf);
+$('cardDone').addEventListener('click', () => {
+  CUR = null; $('resultView').querySelector('.tag').after($('pdfMsg')); $('pdfMsg').textContent = '';
+  $('email').value = ''; showLogin();
+});
+
+/* ---------- admin panel ---------- */
+async function openAdmin() {
+  $('admDlg').hidden = false; $('aConfirm').hidden = true; $('aBtns').hidden = false; $('aMsg').textContent = 'Loading…';
+  let r; try { r = await run('adminStatus', tokenGet()); } catch (e) { r = { error: NET }; }
+  if (r.signedOut) { $('admDlg').hidden = true; tokenSet(null); return showLogin(); }
+  if (r.error) { $('aMsg').textContent = r.error; return; }
+  $('aMsg').textContent = '';
+  $('aTotal').textContent = r.total; $('aPins').textContent = r.pins; $('aSpun').textContent = r.spun;
+  const box = $('aChips'); box.textContent = '';
+  r.people.forEach(x => { const c = document.createElement('span'); c.textContent = x.name; if (x.spun) c.className = 'y'; box.append(c); });
+  $('aClose').focus();
+}
+$('adm').addEventListener('click', openAdmin);
+$('aClose').addEventListener('click', () => { $('admDlg').hidden = true; });
+$('aReset').addEventListener('click', () => { $('aConfirm').hidden = false; $('aBtns').hidden = true; $('aNo').focus(); });
+$('aNo').addEventListener('click', () => { $('aConfirm').hidden = true; $('aBtns').hidden = false; });
+$('aYes').addEventListener('click', async () => {
+  $('aYes').disabled = true; $('aMsg').textContent = 'Resetting…';
+  let r; try { r = await run('adminResetAll', tokenGet()); } catch (e) { r = { error: NET }; }
+  $('aYes').disabled = false; $('aConfirm').hidden = true; $('aBtns').hidden = false;
+  if (r.error) { $('aMsg').textContent = r.error; return; }
+  sound.bells(); await openAdmin(); $('aMsg').textContent = 'Done: everyone can spin again.';
+  start();                                   // the admin's own view goes back to the wheel too
+});
+
+async function logout(force) {
+  if (force !== true && CUR && !$('resultView').hidden && !downloaded && !(ME && ME.admin)) { $('warn').hidden = false; $('warnPdf').focus(); return; }
+  const t = tokenGet(); tokenSet(null); ME = null; CUR = null; W.running = false; W.won = -1; $('warn').hidden = true; $('adm').hidden = true;
+  $('email').value = ''; showLogin();
+  try { await run('logout', t); } catch (e) {}
+}
+$('out').addEventListener('click', () => logout()); $('out2').addEventListener('click', () => logout());
+$('warnOut').addEventListener('click', () => logout(true));
+
+view('login'); start();
+}
+</script>
+</body>
+</html>
